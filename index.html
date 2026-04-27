@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PIXEL WAR</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0c12;
+  --panel:#0f1320;
+  --border:rgba(255,255,255,0.07);
+  --text:#c8d8f0;
+  --muted:rgba(180,200,230,0.35);
+  --red:#ff3a5c;
+  --blue:#3a8fff;
+  --green:#3affa0;
+  --gold:#ffd700;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg)}
+body{font-family:'Outfit',sans-serif;color:var(--text);display:flex;flex-direction:column}
+
+/* TOP */
+.topbar{
+  height:48px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;background:var(--panel);border-bottom:1px solid var(--border);
+  flex-shrink:0;z-index:20;
+}
+.logo{font-family:'Press Start 2P',monospace;font-size:10px;color:var(--gold);letter-spacing:0.1em}
+.topbar-stats{display:flex;gap:24px;font-size:11px;color:var(--muted)}
+.topbar-stats b{font-weight:500}
+.topbar-stats .red{color:var(--red)}
+.topbar-stats .blue{color:var(--blue)}
+
+/* MAIN */
+.main{flex:1;display:flex;overflow:hidden}
+
+/* CANVAS */
+.canvas-wrap{flex:1;position:relative;overflow:hidden;cursor:crosshair}
+#c{display:block}
+
+/* HUD */
+.hud{
+  position:absolute;top:12px;left:50%;transform:translateX(-50%);
+  display:flex;gap:8px;pointer-events:none;
+}
+.hud-pill{
+  padding:4px 14px;border-radius:20px;font-size:10px;font-family:'Press Start 2P',monospace;
+  letter-spacing:0.05em;border:1px solid;
+}
+.hud-pill.red{background:rgba(255,58,92,0.15);border-color:rgba(255,58,92,0.4);color:var(--red)}
+.hud-pill.blue{background:rgba(58,143,255,0.15);border-color:rgba(58,143,255,0.4);color:var(--blue)}
+.hud-vs{color:var(--muted);font-size:9px;display:flex;align-items:center;padding:0 4px}
+
+.victory-banner{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  text-align:center;pointer-events:none;display:none;
+}
+.victory-banner h1{
+  font-family:'Press Start 2P',monospace;font-size:28px;
+  text-shadow:0 0 30px currentColor;animation:pulse 0.8s ease-in-out infinite alternate;
+}
+.victory-banner p{font-size:12px;color:var(--muted);margin-top:12px;font-family:'Press Start 2P',monospace}
+@keyframes pulse{from{opacity:0.7;transform:scale(0.97)}to{opacity:1;transform:scale(1.03)}}
+
+/* SIDEBAR */
+.sidebar{
+  width:240px;background:var(--panel);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;
+}
+.sidebar::-webkit-scrollbar{width:3px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border)}
+
+.section{padding:16px;border-bottom:1px solid var(--border)}
+.sec-title{
+  font-size:9px;letter-spacing:0.3em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:14px;font-family:'Outfit',sans-serif;font-weight:400;
+}
+
+/* UNIT CARDS */
+.unit-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.unit-card{
+  padding:10px 6px;border:1px solid var(--border);border-radius:6px;
+  background:rgba(255,255,255,0.02);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  transition:all 0.2s;font-size:9px;color:var(--muted);text-align:center;
+  font-family:'Outfit',sans-serif;
+}
+.unit-card:hover{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.15)}
+.unit-card.active{border-color:rgba(255,255,255,0.4);background:rgba(255,255,255,0.08);color:var(--text)}
+.unit-icon{font-size:20px;line-height:1}
+.unit-cost{font-size:8px;color:var(--gold)}
+
+/* TEAM SELECTOR */
+.team-row{display:flex;gap:6px;margin-bottom:12px}
+.team-btn{
+  flex:1;padding:9px;border:1px solid var(--border);border-radius:4px;
+  background:rgba(255,255,255,0.02);cursor:pointer;
+  font-size:10px;text-align:center;transition:all 0.2s;color:var(--muted);
+  font-family:'Outfit',sans-serif;
+}
+.team-btn:hover{background:rgba(255,255,255,0.06)}
+.team-btn.red.active{border-color:var(--red);background:rgba(255,58,92,0.12);color:var(--red)}
+.team-btn.blue.active{border-color:var(--blue);background:rgba(58,143,255,0.12);color:var(--blue)}
+
+/* SLIDERS */
+.slider-row{margin-bottom:12px}
+.slider-label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:5px}
+.slider-label b{color:var(--text);font-weight:400;font-family:'Outfit',sans-serif}
+input[type=range]{
+  -webkit-appearance:none;width:100%;height:2px;
+  background:var(--border);border-radius:1px;outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:12px;height:12px;border-radius:50%;
+  background:var(--text);cursor:pointer;transition:transform 0.15s;
+}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.4)}
+
+/* BUTTONS */
+.btn{
+  width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;
+  background:rgba(255,255,255,0.03);color:var(--text);
+  font-size:10px;cursor:pointer;transition:all 0.2s;
+  margin-bottom:6px;font-family:'Outfit',sans-serif;letter-spacing:0.05em;
+}
+.btn:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.2)}
+.btn.danger{border-color:rgba(255,58,92,0.3);color:var(--red)}
+.btn.danger:hover{background:rgba(255,58,92,0.1)}
+.btn.success{border-color:rgba(58,255,160,0.3);color:var(--green)}
+.btn.success:hover{background:rgba(58,255,160,0.08)}
+.btn.gold{border-color:rgba(255,215,0,0.3);color:var(--gold)}
+.btn.gold:hover{background:rgba(255,215,0,0.08)}
+
+/* LEADERBOARD */
+.lb-row{
+  display:flex;align-items:center;gap:8px;
+  padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.03);
+  font-size:10px;
+}
+.lb-rank{width:16px;color:var(--muted);font-family:'Press Start 2P',monospace;font-size:8px}
+.lb-name{flex:1}
+.lb-kills{color:var(--gold);font-family:'Outfit',sans-serif;font-size:10px}
+
+/* SPAWN PREVIEW */
+.spawn-preview{
+  position:absolute;pointer-events:none;opacity:0.5;
+  display:none;
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">⚔ PIXEL WAR</div>
+  <div class="topbar-stats">
+    <span class="red">🔴 RED <b id="red-count">0</b></span>
+    <span class="blue">🔵 BLUE <b id="blue-count">0</b></span>
+    <span>☠ Kills <b id="total-kills">0</b></span>
+    <span>⏱ <b id="elapsed">0s</b></span>
+  </div>
+  <div style="font-size:10px;color:var(--muted)">Click canvas to place units</div>
+</div>
+
+<div class="main">
+  <div class="canvas-wrap" id="wrap">
+    <canvas id="c"></canvas>
+    <div class="hud">
+      <div class="hud-pill red" id="hud-red">RED 0</div>
+      <div class="hud-vs">VS</div>
+      <div class="hud-pill blue" id="hud-blue">BLUE 0</div>
+    </div>
+    <div class="victory-banner" id="victory">
+      <h1 id="victory-text">RED WINS</h1>
+      <p>Press R to restart</p>
+    </div>
+  </div>
+
+  <div class="sidebar">
+
+    <div class="section">
+      <div class="sec-title">Team</div>
+      <div class="team-row">
+        <button class="team-btn red active" onclick="selectTeam('red')" id="team-red">🔴 RED</button>
+        <button class="team-btn blue" onclick="selectTeam('blue')" id="team-blue">🔵 BLUE</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">Unit Type</div>
+      <div class="unit-grid">
+        <div class="unit-card active" onclick="selectUnit('soldier')" id="unit-soldier">
+          <div class="unit-icon">🗡</div>
+          <div>SOLDIER</div>
+          <div class="unit-cost">HP:10 ATK:2</div>
+        </div>
+        <div class="unit-card" onclick="selectUnit('archer')" id="unit-archer">
+          <div class="unit-icon">🏹</div>
+          <div>ARCHER</div>
+          <div class="unit-cost">HP:6 RNG:120</div>
+        </div>
+        <div class="unit-card" onclick="selectUnit('knight')" id="unit-knight">
+          <div class="unit-icon">🛡</div>
+          <div>KNIGHT</div>
+          <div class="unit-cost">HP:25 SLOW</div>
+        </div>
+        <div class="unit-card" onclick="selectUnit('berserker')" id="unit-berserker">
+          <div class="unit-icon">⚡</div>
+          <div>BERSERK</div>
+          <div class="unit-cost">HP:8 ATK:5</div>
+        </div>
+        <div class="unit-card" onclick="selectUnit('healer')" id="unit-healer">
+          <div class="unit-icon">💚</div>
+          <div>HEALER</div>
+          <div class="unit-cost">HEALS ALLIES</div>
+        </div>
+        <div class="unit-card" onclick="selectUnit('bomb')" id="unit-bomb">
+          <div class="unit-icon">💣</div>
+          <div>BOMBER</div>
+          <div class="unit-cost">AOE DEATH</div>
+        </div>
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-label">Spawn Count <b id="spawn-val">5</b></div>
+        <input type="range" id="spawn-count" min="1" max="30" value="5">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Spread Radius <b id="spread-val">30</b></div>
+        <input type="range" id="spread-r" min="5" max="80" value="30">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">Simulation</div>
+      <div class="slider-row">
+        <div class="slider-label">Speed <b id="sim-speed-val">1×</b></div>
+        <input type="range" id="sim-speed" min="1" max="5" value="1">
+      </div>
+      <button class="btn success" onclick="autoFill()">⚡ AUTO FILL BOTH SIDES</button>
+      <button class="btn gold" onclick="bigBattle()">💥 EPIC BATTLE (200v200)</button>
+      <button class="btn danger" onclick="clearAll()">🗑 CLEAR ALL</button>
+      <button class="btn" onclick="restart()">🔄 RESTART</button>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">Presets</div>
+      <button class="btn" onclick="preset('skirmish')">⚔ Skirmish (20v20)</button>
+      <button class="btn" onclick="preset('siege')">🏰 Siege (Knights vs Archers)</button>
+      <button class="btn" onclick="preset('chaos')">🔥 Total Chaos</button>
+      <button class="btn" onclick="preset('healers')">💊 Healer War</button>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">Top Warriors</div>
+      <div id="leaderboard"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('wrap');
+
+let W, H;
+function resize(){
+  W = wrap.clientWidth;
+  H = wrap.clientHeight;
+  canvas.width = W;
+  canvas.height = H;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ─── UNIT DEFS ───
+const UNIT_DEFS = {
+  soldier:  { hp:10, maxHp:10, atk:2,  spd:0.8, range:12, atkRate:40,  r:3, type:'melee',  healRate:0 },
+  archer:   { hp:6,  maxHp:6,  atk:3,  spd:0.6, range:120,atkRate:60,  r:3, type:'ranged', healRate:0 },
+  knight:   { hp:25, maxHp:25, atk:4,  spd:0.4, range:14, atkRate:50,  r:4, type:'melee',  healRate:0 },
+  berserker:{ hp:8,  maxHp:8,  atk:5,  spd:1.2, range:11, atkRate:25,  r:3, type:'melee',  healRate:0 },
+  healer:   { hp:7,  maxHp:7,  atk:1,  spd:0.5, range:50, atkRate:80,  r:3, type:'healer', healRate:2 },
+  bomb:     { hp:6,  maxHp:6,  atk:20, spd:0.7, range:14, atkRate:999, r:3, type:'bomb',   healRate:0 },
+};
+
+const TEAM_COLOR = {
+  red:  { body:'#ff3a5c', dark:'#cc0020', head:'#ffb3be', bar:'#ff3a5c' },
+  blue: { body:'#3a8fff', dark:'#0055cc', head:'#b3d4ff', bar:'#3a8fff' },
+};
+
+// ─── STATE ───
+let units = [];
+let projectiles = [];
+let particles = [];
+let uid = 0;
+let totalKills = 0;
+let startTime = Date.now();
+let gameOver = false;
+let simSpeed = 1;
+let selectedTeam = 'red';
+let selectedUnitType = 'soldier';
+let spawnCount = 5;
+let spreadRadius = 30;
+let lbData = [];
+
+// ─── UNIT FACTORY ───
+function createUnit(x, y, team, type) {
+  const def = UNIT_DEFS[type];
+  return {
+    id: uid++,
+    x, y,
+    vx: 0, vy: 0,
+    team, type,
+    hp: def.hp,
+    maxHp: def.maxHp,
+    atk: def.atk,
+    spd: def.spd,
+    range: def.range,
+    atkRate: def.atkRate,
+    atkCd: Math.random() * def.atkRate,
+    r: def.r,
+    unitType: def.type,
+    healRate: def.healRate,
+    kills: 0,
+    dead: false,
+    target: null,
+    // animation
+    frame: Math.floor(Math.random()*60),
+    hitFlash: 0,
+    facing: team === 'red' ? 1 : -1,
+  };
+}
+
+// ─── HELPERS ───
+function dist(a, b){ const dx=a.x-b.x,dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy); }
+
+function findTarget(unit) {
+  let best = null, bestDist = Infinity;
+  for (const u of units) {
+    if (u.dead || u.team === unit.team) continue;
+    const d = dist(unit, u);
+    if (d < bestDist) { bestDist = d; best = u; }
+  }
+  return best;
+}
+
+function findAllyToHeal(unit) {
+  let best = null, bestNeed = 0;
+  for (const u of units) {
+    if (u.dead || u.team !== unit.team || u.id === unit.id) continue;
+    const need = u.maxHp - u.hp;
+    const d = dist(unit, u);
+    if (need > 0 && d < unit.range && need > bestNeed) {
+      bestNeed = need; best = u;
+    }
+  }
+  return best;
+}
+
+// ─── PARTICLES ───
+function spawnBlood(x, y, color, count=5) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = 0.5 + Math.random() * 2;
+    particles.push({ x, y, vx: Math.cos(angle)*spd, vy: Math.sin(angle)*spd - 1,
+      life: 1, maxLife: 1, color, r: 1+Math.random()*1.5, type:'blood' });
+  }
+}
+
+function spawnExplosion(x, y) {
+  for (let i = 0; i < 40; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = 1 + Math.random() * 4;
+    const colors = ['#ff8c00','#ffd700','#ff3a00','#fff'];
+    particles.push({ x, y, vx: Math.cos(angle)*spd, vy: Math.sin(angle)*spd,
+      life: 1, maxLife: 1, color: colors[Math.floor(Math.random()*colors.length)],
+      r: 2+Math.random()*3, type:'fire' });
+  }
+  // shockwave
+  particles.push({ x, y, r: 5, maxR: 60, life: 1, maxLife: 1, type:'wave', color:'rgba(255,140,0,0.6)' });
+}
+
+function spawnHealEffect(x, y) {
+  for (let i = 0; i < 8; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    particles.push({ x, y, vx: Math.cos(angle)*0.5, vy: Math.sin(angle)*0.5 - 1,
+      life: 1, maxLife: 1, color:'#3affa0', r: 1.5, type:'heal' });
+  }
+}
+
+function spawnDeathPop(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    const angle = (i/12)*Math.PI*2;
+    particles.push({ x, y, vx: Math.cos(angle)*1.5, vy: Math.sin(angle)*1.5,
+      life: 1, maxLife: 1, color, r: 2, type:'death' });
+  }
+}
+
+// ─── PROJECTILE ───
+function fireArrow(from, to) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const d = Math.sqrt(dx*dx+dy*dy) || 1;
+  const spd = 5;
+  projectiles.push({
+    x: from.x, y: from.y,
+    vx: dx/d*spd, vy: dy/d*spd,
+    team: from.team, atk: from.atk,
+    targetId: to.id, life: 1,
+    color: from.team === 'red' ? '#ff3a5c' : '#3a8fff',
+  });
+}
+
+// ─── UPDATE ───
+function update() {
+  if (gameOver) return;
+
+  // Update units
+  for (const u of units) {
+    if (u.dead) continue;
+    u.frame++;
+    if (u.atkCd > 0) u.atkCd--;
+    if (u.hitFlash > 0) u.hitFlash--;
+
+    // Find target
+    if (!u.target || u.target.dead) {
+      u.target = findTarget(u);
+    }
+    const t = u.target;
+
+    if (u.unitType === 'healer') {
+      // Healer logic: heal nearby allies, flee from enemies
+      const ally = findAllyToHeal(u);
+      if (ally && u.atkCd <= 0) {
+        ally.hp = Math.min(ally.maxHp, ally.hp + u.healRate);
+        spawnHealEffect(ally.x, ally.y);
+        u.atkCd = u.atkRate;
+      }
+      // Flee from nearest enemy
+      if (t) {
+        const d = dist(u, t);
+        if (d < 80) {
+          const dx = u.x - t.x, dy = u.y - t.y;
+          const l = Math.sqrt(dx*dx+dy*dy)||1;
+          u.vx += dx/l * 0.5;
+          u.vy += dy/l * 0.5;
+        }
+      }
+    } else if (t) {
+      const d = dist(u, t);
+      const dx = t.x - u.x, dy = t.y - u.y;
+      const dl = Math.sqrt(dx*dx+dy*dy)||1;
+
+      if (d > u.range) {
+        // Move toward target
+        u.vx += dx/dl * u.spd * 0.15;
+        u.vy += dy/dl * u.spd * 0.15;
+        u.facing = dx > 0 ? 1 : -1;
+      } else {
+        // In range — attack
+        u.vx *= 0.7;
+        u.vy *= 0.7;
+        if (u.atkCd <= 0) {
+          if (u.unitType === 'ranged') {
+            fireArrow(u, t);
+          } else if (u.unitType === 'bomb') {
+            // Explode!
+            spawnExplosion(u.x, u.y);
+            // AOE damage
+            for (const other of units) {
+              if (other.dead || other.team === u.team) continue;
+              if (dist(u, other) < 50) {
+                other.hp -= u.atk;
+                other.hitFlash = 8;
+                if (other.hp <= 0) killUnit(other, u);
+              }
+            }
+            // Self destruct
+            u.dead = true;
+            u.hp = 0;
+            break;
+          } else {
+            // Melee attack
+            t.hp -= u.atk;
+            t.hitFlash = 8;
+            spawnBlood(t.x, t.y, t.team === 'red' ? '#ff3a5c' : '#3a8fff');
+            if (t.hp <= 0) killUnit(t, u);
+          }
+          u.atkCd = u.atkRate;
+        }
+      }
+    }
+
+    // Separation from allies
+    for (const other of units) {
+      if (other.dead || other.id === u.id) continue;
+      const dx = u.x - other.x, dy = u.y - other.y;
+      const d = Math.sqrt(dx*dx+dy*dy)||1;
+      const minD = u.r + other.r + 2;
+      if (d < minD) {
+        const force = (minD - d) / minD * 0.3;
+        u.vx += dx/d * force;
+        u.vy += dy/d * force;
+      }
+    }
+
+    // Apply velocity + damping
+    u.vx *= 0.85;
+    u.vy *= 0.85;
+    u.x += u.vx;
+    u.y += u.vy;
+
+    // Bounds
+    u.x = Math.max(u.r, Math.min(W - u.r, u.x));
+    u.y = Math.max(u.r, Math.min(H - u.r, u.y));
+  }
+
+  // Update projectiles
+  for (const p of projectiles) {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= 0.015;
+    // Hit check
+    for (const u of units) {
+      if (u.dead || u.team === p.team || u.id === p.lastHit) continue;
+      if (dist(p, u) < u.r + 3) {
+        u.hp -= p.atk;
+        u.hitFlash = 8;
+        spawnBlood(u.x, u.y, u.team === 'red' ? '#ff3a5c' : '#3a8fff', 3);
+        p.life = 0;
+        p.lastHit = u.id;
+        // Find shooter
+        if (u.hp <= 0) killUnit(u, null);
+        break;
+      }
+    }
+  }
+
+  // Cleanup
+  units = units.filter(u => !u.dead);
+  projectiles = projectiles.filter(p => p.life > 0 && p.x>0 && p.x<W && p.y>0 && p.y<H);
+
+  // Update particles
+  for (const p of particles) {
+    if (p.type === 'wave') {
+      p.r += (p.maxR - p.r) * 0.15;
+      p.life -= 0.05;
+    } else {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.08; // gravity
+      p.life -= 0.03;
+    }
+  }
+  particles = particles.filter(p => p.life > 0);
+
+  // Victory check
+  const reds = units.filter(u => u.team === 'red').length;
+  const blues = units.filter(u => u.team === 'blue').length;
+  if ((reds === 0 || blues === 0) && (reds + blues > 0 || totalKills > 0)) {
+    if (units.length === 0 && totalKills > 0) showVictory('DRAW!', '#fff');
+    else if (reds === 0 && blues > 0) showVictory('BLUE WINS!', '#3a8fff');
+    else if (blues === 0 && reds > 0) showVictory('RED WINS!', '#ff3a5c');
+  }
+
+  // Update HUD
+  document.getElementById('red-count').textContent = reds;
+  document.getElementById('blue-count').textContent = blues;
+  document.getElementById('total-kills').textContent = totalKills;
+  document.getElementById('hud-red').textContent = `RED ${reds}`;
+  document.getElementById('hud-blue').textContent = `BLUE ${blues}`;
+  const sec = Math.floor((Date.now() - startTime) / 1000);
+  document.getElementById('elapsed').textContent = sec + 's';
+
+  // Leaderboard
+  if (uid % 30 === 0) updateLeaderboard();
+}
+
+function killUnit(unit, killer) {
+  unit.dead = true;
+  unit.hp = 0;
+  totalKills++;
+  spawnDeathPop(unit.x, unit.y, unit.team === 'red' ? '#ff3a5c' : '#3a8fff');
+  if (killer) {
+    killer.kills++;
+    lbData.push({ name: `${killer.team.toUpperCase()} ${killer.type} #${killer.id}`, kills: killer.kills, team: killer.team });
+  }
+}
+
+function showVictory(text, color) {
+  if (gameOver) return;
+  gameOver = true;
+  const banner = document.getElementById('victory');
+  const h1 = document.getElementById('victory-text');
+  h1.textContent = text;
+  h1.style.color = color;
+  banner.style.display = 'block';
+}
+
+function updateLeaderboard() {
+  // top killers from live units
+  const alive = [...units].sort((a,b) => b.kills - a.kills).slice(0,6);
+  const lb = document.getElementById('leaderboard');
+  lb.innerHTML = alive.map((u, i) => `
+    <div class="lb-row">
+      <div class="lb-rank">${i+1}</div>
+      <div class="lb-name" style="color:${u.team==='red'?'var(--red)':'var(--blue)'}">${u.type.toUpperCase()} #${u.id}</div>
+      <div class="lb-kills">⚔ ${u.kills}</div>
+    </div>
+  `).join('');
+}
+
+// ─── DRAW ───
+function drawUnit(u) {
+  const {x, y, r, team, type, hp, maxHp, hitFlash, frame, facing} = u;
+  const tc = TEAM_COLOR[team];
+  const alive = !u.dead;
+  if (!alive) return;
+
+  ctx.save();
+
+  // Hit flash
+  if (hitFlash > 0) {
+    ctx.filter = 'brightness(3)';
+  }
+
+  // Body glow
+  if (type === 'bomb') {
+    ctx.shadowColor = '#ff8c00';
+    ctx.shadowBlur = 8 + Math.sin(frame*0.2)*4;
+  } else if (type === 'healer') {
+    ctx.shadowColor = '#3affa0';
+    ctx.shadowBlur = 6;
+  } else if (type === 'berserker') {
+    ctx.shadowColor = tc.body;
+    ctx.shadowBlur = 4 + Math.sin(frame*0.3)*2;
+  }
+
+  // Draw pixel unit
+  const px = Math.round(x);
+  const py = Math.round(y);
+  const bob = Math.sin(frame * 0.15) * 0.7; // walking bob
+
+  // Legs
+  const walkL = Math.sin(frame * 0.2) * 2;
+  const walkR = -walkL;
+
+  // Left leg
+  ctx.fillStyle = tc.dark;
+  ctx.fillRect(px - 2, py + r + walkL, 2, 3);
+  // Right leg
+  ctx.fillRect(px, py + r + walkR, 2, 3);
+
+  // Body
+  ctx.fillStyle = tc.body;
+  if (type === 'knight') {
+    ctx.fillRect(px - r - 1, py - r + bob, (r+1)*2+2, r*2+2);
+  } else {
+    ctx.fillRect(px - r, py - r + bob, r*2, r*2);
+  }
+
+  // Head
+  ctx.fillStyle = tc.head;
+  const headSize = type === 'knight' ? r+1 : r;
+  ctx.fillRect(px - headSize + 1, py - r*2 - 2 + bob, headSize*2-2, headSize*2-2);
+
+  // Eyes
+  ctx.fillStyle = '#000';
+  const eyeX = facing > 0 ? px + 1 : px - 2;
+  ctx.fillRect(eyeX, py - r*2 + bob, 1, 1);
+
+  // Type-specific extras
+  if (type === 'archer') {
+    // bow
+    ctx.fillStyle = '#a07040';
+    ctx.fillRect(px + facing*r, py - 2 + bob, 1, 5);
+  } else if (type === 'knight') {
+    // shield
+    ctx.fillStyle = '#c0c0c0';
+    ctx.fillRect(px - facing*(r+3), py - 2 + bob, 3, 5);
+    ctx.fillStyle = '#888';
+    ctx.fillRect(px - facing*(r+3), py + bob, 3, 2);
+  } else if (type === 'bomb') {
+    // fuse spark
+    ctx.fillStyle = Math.random() > 0.5 ? '#ffd700' : '#ff8c00';
+    ctx.fillRect(px - 1, py - r*2 - 4 + bob, 2, 2);
+  } else if (type === 'berserker') {
+    // horns
+    ctx.fillStyle = tc.dark;
+    ctx.fillRect(px - r, py - r*2 - 4 + bob, 2, 3);
+    ctx.fillRect(px + r - 2, py - r*2 - 4 + bob, 2, 3);
+  } else if (type === 'healer') {
+    // cross
+    ctx.fillStyle = '#3affa0';
+    ctx.fillRect(px - 1, py - r - 2 + bob, 1, 3);
+    ctx.fillRect(px - 2, py - r - 1 + bob, 3, 1);
+  }
+
+  ctx.filter = 'none';
+  ctx.shadowBlur = 0;
+
+  // Health bar
+  const barW = Math.max(12, r*4);
+  const barH = 2;
+  const barY = py + r + 7;
+  const barX = px - barW/2;
+  const pct = Math.max(0, hp / maxHp);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(barX, barY, barW, barH);
+  const barColor = pct > 0.6 ? '#3affa0' : pct > 0.3 ? '#ffd700' : '#ff3a5c';
+  ctx.fillStyle = barColor;
+  ctx.fillRect(barX, barY, barW * pct, barH);
+
+  ctx.restore();
+}
+
+function drawProjectile(p) {
+  ctx.save();
+  ctx.fillStyle = p.color;
+  ctx.shadowColor = p.color;
+  ctx.shadowBlur = 4;
+  ctx.fillRect(p.x - 2, p.y - 1, 4, 2);
+  // Trail
+  ctx.globalAlpha = 0.3;
+  ctx.fillRect(p.x - p.vx*3 - 2, p.y - p.vy*3 - 1, 4, 2);
+  ctx.restore();
+}
+
+function drawParticle(p) {
+  ctx.save();
+  if (p.type === 'wave') {
+    ctx.strokeStyle = p.color;
+    ctx.globalAlpha = p.life * 0.6;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = p.life;
+    ctx.fillRect(p.x - p.r/2, p.y - p.r/2, p.r, p.r);
+  }
+  ctx.restore();
+}
+
+// ─── BACKGROUND ───
+function drawBackground() {
+  // Dark ground
+  ctx.fillStyle = '#0a0c12';
+  ctx.fillRect(0, 0, W, H);
+
+  // Ground line
+  ctx.fillStyle = '#111520';
+  ctx.fillRect(0, H - 20, W, 20);
+
+  // Subtle grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.02)';
+  ctx.lineWidth = 1;
+  const gs = 40;
+  for (let x = 0; x < W; x += gs) {
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke();
+  }
+  for (let y = 0; y < H; y += gs) {
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  }
+
+  // Team zones (very subtle)
+  const grad = ctx.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0, 'rgba(255,58,92,0.04)');
+  grad.addColorStop(0.45, 'rgba(255,58,92,0)');
+  grad.addColorStop(0.55, 'rgba(58,143,255,0)');
+  grad.addColorStop(1, 'rgba(58,143,255,0.04)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Center divider
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.setLineDash([8, 12]);
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(W/2, 0); ctx.lineTo(W/2, H); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+// ─── SPAWN ───
+function spawnUnits(cx, cy, team, type, count, radius) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const d = Math.random() * radius;
+    const x = Math.max(10, Math.min(W-10, cx + Math.cos(angle)*d));
+    const y = Math.max(10, Math.min(H-30, cy + Math.sin(angle)*d));
+    units.push(createUnit(x, y, team, type));
+  }
+}
+
+// ─── CANVAS CLICK ───
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  spawnUnits(x, y, selectedTeam, selectedUnitType, spawnCount, spreadRadius);
+  gameOver = false;
+  document.getElementById('victory').style.display = 'none';
+});
+
+// Hover preview
+canvas.addEventListener('mousemove', e => {
+  // Could add preview circle here
+});
+
+// ─── UI ───
+function selectTeam(team) {
+  selectedTeam = team;
+  ['red','blue'].forEach(t => {
+    document.getElementById('team-'+t).classList.toggle('active', t===team);
+  });
+}
+
+function selectUnit(type) {
+  selectedUnitType = type;
+  document.querySelectorAll('.unit-card').forEach(c => c.classList.remove('active'));
+  document.getElementById('unit-'+type).classList.add('active');
+}
+
+document.getElementById('spawn-count').addEventListener('input', e => {
+  spawnCount = parseInt(e.target.value);
+  document.getElementById('spawn-val').textContent = spawnCount;
+});
+
+document.getElementById('spread-r').addEventListener('input', e => {
+  spreadRadius = parseInt(e.target.value);
+  document.getElementById('spread-val').textContent = spreadRadius;
+});
+
+document.getElementById('sim-speed').addEventListener('input', e => {
+  simSpeed = parseInt(e.target.value);
+  document.getElementById('sim-speed-val').textContent = simSpeed + '×';
+});
+
+function clearAll() {
+  units = []; projectiles = []; particles = [];
+  totalKills = 0; gameOver = false;
+  document.getElementById('victory').style.display = 'none';
+  startTime = Date.now();
+}
+
+function restart() {
+  clearAll();
+}
+
+function autoFill() {
+  clearAll();
+  const types = ['soldier','archer','knight','berserker'];
+  for (let i = 0; i < 40; i++) {
+    const t = types[Math.floor(Math.random()*types.length)];
+    spawnUnits(W*0.2 + Math.random()*W*0.1, H*0.2+Math.random()*H*0.6, 'red', t, 1, 5);
+    spawnUnits(W*0.7 + Math.random()*W*0.1, H*0.2+Math.random()*H*0.6, 'blue', t, 1, 5);
+  }
+}
+
+function bigBattle() {
+  clearAll();
+  const types = ['soldier','soldier','soldier','archer','knight','berserker','healer','bomb'];
+  for (let i = 0; i < 200; i++) {
+    const t = types[Math.floor(Math.random()*types.length)];
+    spawnUnits(W*0.05 + Math.random()*W*0.25, 20+Math.random()*(H-40), 'red', t, 1, 4);
+    spawnUnits(W*0.7  + Math.random()*W*0.25, 20+Math.random()*(H-40), 'blue', t, 1, 4);
+  }
+}
+
+function preset(name) {
+  clearAll();
+  if (name === 'skirmish') {
+    for (let i=0;i<20;i++) spawnUnits(W*0.15+Math.random()*W*0.1, 60+Math.random()*(H-120), 'red', 'soldier', 1, 5);
+    for (let i=0;i<20;i++) spawnUnits(W*0.75+Math.random()*W*0.1, 60+Math.random()*(H-120), 'blue', 'soldier', 1, 5);
+  } else if (name === 'siege') {
+    for (let i=0;i<30;i++) spawnUnits(W*0.1+Math.random()*W*0.15, 60+Math.random()*(H-120), 'red', 'knight', 1, 5);
+    for (let i=0;i<25;i++) spawnUnits(W*0.75+Math.random()*W*0.15, 60+Math.random()*(H-120), 'blue', 'archer', 1, 5);
+  } else if (name === 'chaos') {
+    const all = ['soldier','archer','knight','berserker','healer','bomb'];
+    for (let i=0;i<60;i++) {
+      spawnUnits(Math.random()*W*0.4+W*0.05, 20+Math.random()*(H-40), 'red', all[Math.floor(Math.random()*all.length)], 1, 5);
+      spawnUnits(Math.random()*W*0.4+W*0.55, 20+Math.random()*(H-40), 'blue', all[Math.floor(Math.random()*all.length)], 1, 5);
+    }
+  } else if (name === 'healers') {
+    for (let i=0;i<20;i++) spawnUnits(W*0.12+Math.random()*W*0.1, 60+Math.random()*(H-120), 'red', 'soldier', 1, 5);
+    for (let i=0;i<8;i++)  spawnUnits(W*0.12+Math.random()*W*0.1, 60+Math.random()*(H-120), 'red', 'healer', 1, 5);
+    for (let i=0;i<20;i++) spawnUnits(W*0.78+Math.random()*W*0.1, 60+Math.random()*(H-120), 'blue', 'soldier', 1, 5);
+    for (let i=0;i<8;i++)  spawnUnits(W*0.78+Math.random()*W*0.1, 60+Math.random()*(H-120), 'blue', 'healer', 1, 5);
+  }
+}
+
+// ─── KEYBOARD ───
+document.addEventListener('keydown', e => {
+  if (e.code==='KeyR') restart();
+  if (e.code==='KeyC') clearAll();
+  if (e.code==='Digit1') selectUnit('soldier');
+  if (e.code==='Digit2') selectUnit('archer');
+  if (e.code==='Digit3') selectUnit('knight');
+  if (e.code==='Digit4') selectUnit('berserker');
+  if (e.code==='Digit5') selectUnit('healer');
+  if (e.code==='Digit6') selectUnit('bomb');
+  if (e.code==='KeyQ') selectTeam('red');
+  if (e.code==='KeyE') selectTeam('blue');
+});
+
+// ─── LOOP ───
+let last = 0;
+function loop(ts) {
+  const dt = ts - last; last = ts;
+  drawBackground();
+  for (let i = 0; i < simSpeed; i++) update();
+  for (const p of particles) drawParticle(p);
+  for (const p of projectiles) drawProjectile(p);
+  for (const u of units) drawUnit(u);
+  requestAnimationFrame(loop);
+}
+
+// ─── START ───
+preset('skirmish');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
